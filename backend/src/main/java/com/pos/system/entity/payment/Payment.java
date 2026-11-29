@@ -50,7 +50,7 @@ public class Payment {
     private LocalDateTime updatedAt = LocalDateTime.now();
 
     public enum PaymentType {
-        CASH, CREDIT_CARD, DEBIT_CARD, TRANSFER, CREDIT_CARD, ONLINE
+        CASH, CREDIT_CARD, DEBIT_CARD, TRANSFER, ONLINE
     }
 
     public enum PaymentStatus {

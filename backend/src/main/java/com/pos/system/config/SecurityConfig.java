@@ -42,6 +42,13 @@ public class SecurityConfig {
         config.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type", "X-Requested-With", "X-API-Key"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
-        return config;
+        org.springframework.web.cors.UrlBasedCorsConfigurationSource source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
     }
 }

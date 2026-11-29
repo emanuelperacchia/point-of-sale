@@ -1,9 +1,9 @@
 package com.pos.system.config;
 
-import com.pos.system.entity.permission.Permission;
+import com.pos.system.entity.system.Permission;
 import com.pos.system.entity.system.Role;
 import com.pos.system.entity.system.User;
-import com.pos.system.repository.permission.PermissionRepository;
+import com.pos.system.repository.system.PermissionRepository;
 import com.pos.system.repository.system.RoleRepository;
 import com.pos.system.repository.system.UserRepository;
 import com.pos.system.security.PasswordEncoder;
