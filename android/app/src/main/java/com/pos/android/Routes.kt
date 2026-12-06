@@ -56,9 +56,4 @@ object Routes {
     fun payment(total: Double) = "pos/payment/$total"
     fun inventoryDetail(productId: Long) = "inventory/detail/$productId"
     fun saleDetail(saleId: Long) = "sales-history/$saleId"
-
-    // Helpers
-    fun payment(total: Double) = "pos/payment/$total"
-    fun inventoryDetail(productId: Long) = "inventory/detail/$productId"
-    fun saleDetail(saleId: Long) = "sales-history/$saleId"
 }
