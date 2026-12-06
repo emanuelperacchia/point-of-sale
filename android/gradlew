@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# Gradle wrapper script for CI environments
+# This script delegates to the system gradle installation
+
+set -e
+
+# Resolve the directory of this script
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Check if gradle is available
+if ! command -v gradle &> /dev/null; then
+    echo "Gradle is not installed. Installing Gradle..."
+    if command -v apt-get &> /dev/null; then
+        sudo apt-get update -qq
+        sudo apt-get install -y gradle
+    elif command -v brew &> /dev/null; then
+        brew install gradle
+    else
+        echo "ERROR: Gradle is not installed and could not be auto-installed."
+        echo "Please install Gradle manually and try again."
+        exit 1
+    fi
+fi
+
+# Execute gradle with all passed arguments
+exec gradle "$@"

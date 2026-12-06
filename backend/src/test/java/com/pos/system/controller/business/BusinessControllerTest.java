@@ -4,150 +4,284 @@ import com.pos.system.dto.business.BusinessCreateRequest;
 import com.pos.system.dto.business.BusinessResponse;
 import com.pos.system.entity.business.Branch;
 import com.pos.system.entity.business.Branch.BusinessType;
-import com.pos.system.entity.business.Branch.BusinessStatus;
 import com.pos.system.entity.business.Branch.SubscriptionPlan;
 import com.pos.system.entity.business.Branch.SubscriptionStatus;
-import com.pos.system.repository.business.BranchRepository;
 import com.pos.system.service.business.BusinessService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-public class BusinessControllerTest {
+@ExtendWith(MockitoExtension.class)
+class BusinessControllerTest {
 
-    @Mock
-    private BusinessService businessService;
+    @Mock private BusinessService businessService;
 
-    @InjectMocks
     private BusinessController businessController;
 
-    private MockMvc mockMvc;
-    private ObjectMapper objectMapper;
+    private BusinessResponse businessResponse;
 
     @BeforeEach
     void setUp() {
-        MockitoAnnotations.openMocks(this);
-        mockMvc = MockMvcBuilders.standaloneSetup(businessController).build();
-        objectMapper = new ObjectMapper();
+        businessController = new BusinessController();
+        ReflectionTestUtils.setField(businessController, "businessService", businessService);
+
+        businessResponse = BusinessResponse.builder()
+                .id(1L)
+                .branchName("Sucursal Test")
+                .slug("sucursal-test")
+                .address("Calle Falsa 123")
+                .phone("123456789")
+                .email("test@sucursal.com")
+                .taxId("20-12345678-9")
+                .businessType(BusinessType.RETAIL.name())
+                .subscriptionPlan(SubscriptionPlan.MENSUAL.name())
+                .subscriptionStatus(SubscriptionStatus.ACTIVE.name())
+                .monthlyFee(BigDecimal.valueOf(5000))
+                .active(true)
+                .termsAccepted(true)
+                .build();
+    }
+
+    // =====================
+    // createBusiness tests
+    // =====================
+
+    @Test
+    void createBusiness_WithValidData_ShouldReturnCreated() {
+        // Given
+        BusinessCreateRequest request = buildValidRequest();
+        when(businessService.createBusiness(any(BusinessCreateRequest.class))).thenReturn(businessResponse);
+
+        // When
+        ResponseEntity<BusinessResponse> result = businessController.createBusiness(request);
+
+        // Then
+        assertEquals(HttpStatus.CREATED, result.getStatusCode());
+        assertNotNull(result.getBody());
+        assertEquals("Sucursal Test", result.getBody().getBranchName());
+        verify(businessService).createBusiness(any(BusinessCreateRequest.class));
+    }
+
+    // =====================
+    // getBusinessById tests
+    // =====================
+
+    @Test
+    void getBusinessById_WhenExists_ShouldReturnOk() {
+        // Given
+        when(businessService.getBusinessById(1L)).thenReturn(businessResponse);
+
+        // When
+        ResponseEntity<BusinessResponse> result = businessController.getBusinessById(1L);
+
+        // Then
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertNotNull(result.getBody());
+        assertEquals(1L, result.getBody().getId());
+        assertEquals("Sucursal Test", result.getBody().getBranchName());
     }
 
     @Test
-    void testCreateBusiness() throws Exception {
-        BusinessCreateRequest request = new BusinessCreateRequest(
-            "Mi Negocio", "mi-negocio", "Calle 123", "12345678",
-            "negocio@test.com", "12345678-9", "RETAIL", "BASIC",
-            new BigDecimal("10000.00"), true
-        );
+    void getBusinessById_WhenNotFound_ShouldThrowException() {
+        // Given
+        when(businessService.getBusinessById(99L)).thenThrow(new RuntimeException("Sucursal no encontrada"));
 
-        BusinessResponse response = new BusinessResponse();
-        response.setId(1L);
-        response.setBranchName("Mi Negocio");
-        response.setSlug("mi-negocio");
-        response.setActive(true);
+        // When / Then
+        assertThrows(RuntimeException.class, () -> businessController.getBusinessById(99L));
+    }
 
-        when(businessService.createBusiness(any(BusinessCreateRequest.class))).thenReturn(response);
+    // =====================
+    // getBusinessBySlug tests
+    // =====================
 
-        mockMvc.perform(post("/api/businesses")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.branchName").value("Mi Negocio"));
+    @Test
+    void getBusinessBySlug_WhenExists_ShouldReturnOk() {
+        // Given
+        when(businessService.getBusinessBySlug("sucursal-test")).thenReturn(businessResponse);
 
-        verify(businessService, times(1)).createBusiness(any(BusinessCreateRequest.class));
+        // When
+        ResponseEntity<BusinessResponse> result = businessController.getBusinessBySlug("sucursal-test");
+
+        // Then
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertNotNull(result.getBody());
+        assertEquals("sucursal-test", result.getBody().getSlug());
     }
 
     @Test
-    void testGetBusinessById() throws Exception {
-        BusinessResponse response = new BusinessResponse();
-        response.setId(1L);
-        response.setBranchName("Mi Negocio");
-        response.setActive(true);
+    void getBusinessBySlug_WhenNotFound_ShouldThrowException() {
+        // Given
+        when(businessService.getBusinessBySlug("inexistente")).thenThrow(new RuntimeException("Sucursal no encontrada"));
 
-        when(businessService.getBusinessById(1L)).thenReturn(response);
+        // When / Then
+        assertThrows(RuntimeException.class, () -> businessController.getBusinessBySlug("inexistente"));
+    }
 
-        mockMvc.perform(get("/api/businesses/{id}", 1L))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.branchName").value("Mi Negocio"));
+    // =====================
+    // getAllBusinesses tests
+    // =====================
 
-        verify(businessService, times(1)).getBusinessById(1L);
+    @Test
+    void getAllBusinesses_WhenExist_ShouldReturnOk() {
+        // Given
+        when(businessService.getAllBusinesses()).thenReturn(List.of(businessResponse));
+
+        // When
+        ResponseEntity<List<BusinessResponse>> result = businessController.getAllBusinesses();
+
+        // Then
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertNotNull(result.getBody());
+        assertEquals(1, result.getBody().size());
+        assertEquals("Sucursal Test", result.getBody().get(0).getBranchName());
     }
 
     @Test
-    void testGetAllBusinesses() throws Exception {
-        BusinessResponse business1 = new BusinessResponse();
-        business1.setId(1L);
-        business1.setBranchName("Negocio 1");
-        business1.setActive(true);
+    void getAllBusinesses_WhenEmpty_ShouldReturnEmptyList() {
+        // Given
+        when(businessService.getAllBusinesses()).thenReturn(List.of());
 
-        BusinessResponse business2 = new BusinessResponse();
-        business2.setId(2L);
-        business2.setBranchName("Negocio 2");
-        business2.setActive(true);
+        // When
+        ResponseEntity<List<BusinessResponse>> result = businessController.getAllBusinesses();
 
-        List<BusinessResponse> businesses = Arrays.asList(business1, business2);
+        // Then
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertNotNull(result.getBody());
+        assertTrue(result.getBody().isEmpty());
+    }
 
-        when(businessService.getAllBusinesses()).thenReturn(businesses);
+    // =====================
+    // getActiveBusinesses tests
+    // =====================
 
-        mockMvc.perform(get("/api/businesses"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$[0].id").value(1L))
-                .andExpect(jsonPath("$[1].id").value(2L));
+    @Test
+    void getActiveBusinesses_WhenExist_ShouldReturnOk() {
+        // Given
+        when(businessService.getActiveBusinesses()).thenReturn(List.of(businessResponse));
 
-        verify(businessService, times(1)).getAllBusinesses();
+        // When
+        ResponseEntity<List<BusinessResponse>> result = businessController.getActiveBusinesses();
+
+        // Then
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertNotNull(result.getBody());
+        assertEquals(1, result.getBody().size());
+        assertTrue(result.getBody().get(0).isActive());
+    }
+
+    // =====================
+    // updateBusiness tests
+    // =====================
+
+    @Test
+    void updateBusiness_WhenExists_ShouldReturnOk() {
+        // Given
+        BusinessCreateRequest request = buildValidRequest();
+        when(businessService.updateBusiness(any(Long.class), any(BusinessCreateRequest.class))).thenReturn(businessResponse);
+
+        // When
+        ResponseEntity<BusinessResponse> result = businessController.updateBusiness(1L, request);
+
+        // Then
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertNotNull(result.getBody());
+        assertEquals("Sucursal Test", result.getBody().getBranchName());
     }
 
     @Test
-    void testUpdateBusiness() throws Exception {
-        BusinessCreateRequest request = new BusinessCreateRequest(
-            "Negocio Actualizado", "negocio-actualizado", "Calle 456", "98765432",
-            "nuevo@test.com", "98765432-1", "GERENTE", "PROFESSIONAL",
-            new BigDecimal("20000.00"), true
-        );
+    void updateBusiness_WhenNotFound_ShouldThrowException() {
+        // Given
+        BusinessCreateRequest request = buildValidRequest();
+        when(businessService.updateBusiness(any(Long.class), any(BusinessCreateRequest.class)))
+                .thenThrow(new RuntimeException("Sucursal no encontrada"));
 
-        BusinessResponse response = new BusinessResponse();
-        response.setId(1L);
-        response.setBranchName("Negocio Actualizado");
-        response.setActive(true);
+        // When / Then
+        assertThrows(RuntimeException.class, () -> businessController.updateBusiness(99L, request));
+    }
 
-        when(businessService.updateBusiness(anyLong(), any(BusinessCreateRequest.class))).thenReturn(response);
+    // =====================
+    // deleteBusiness tests
+    // =====================
 
-        mockMvc.perform(put("/api/businesses/{id}", 1L)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.branchName").value("Negocio Actualizado"));
+    @Test
+    void deleteBusiness_WhenExists_ShouldReturnNoContent() {
+        // Given
+        when(businessService.deleteBusiness(1L)).thenReturn(businessResponse);
 
-        verify(businessService, times(1)).updateBusiness(anyLong(), any(BusinessCreateRequest.class));
+        // When
+        ResponseEntity<Void> result = businessController.deleteBusiness(1L);
+
+        // Then
+        assertEquals(HttpStatus.NO_CONTENT, result.getStatusCode());
+        verify(businessService).deleteBusiness(1L);
     }
 
     @Test
-    void testDeleteBusiness() throws Exception {
-        when(businessService.deleteBusiness(1L)).thenReturn(new BusinessResponse());
+    void deleteBusiness_WhenNotFound_ShouldThrowException() {
+        // Given
+        when(businessService.deleteBusiness(99L)).thenThrow(new RuntimeException("Sucursal no encontrada"));
 
-        mockMvc.perform(delete("/api/businesses/{id}", 1L))
-                .andExpect(status().isNoContent());
+        // When / Then
+        assertThrows(RuntimeException.class, () -> businessController.deleteBusiness(99L));
+    }
 
-        verify(businessService, times(1)).deleteBusiness(1L);
+    // =====================
+    // updateSubscription tests
+    // =====================
+
+    @Test
+    void updateSubscription_WhenValid_ShouldReturnOk() {
+        // Given
+        when(businessService.updateSubscription(any(Long.class), any(SubscriptionPlan.class), any(SubscriptionStatus.class)))
+                .thenReturn(businessResponse);
+
+        // When
+        ResponseEntity<BusinessResponse> result = businessController.updateSubscription(1L, "MENSUAL", "ACTIVE");
+
+        // Then
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+        assertNotNull(result.getBody());
+        verify(businessService).updateSubscription(1L, SubscriptionPlan.MENSUAL, SubscriptionStatus.ACTIVE);
+    }
+
+    @Test
+    void updateSubscription_WhenNotFound_ShouldThrowException() {
+        // Given
+        when(businessService.updateSubscription(any(Long.class), any(SubscriptionPlan.class), any(SubscriptionStatus.class)))
+                .thenThrow(new RuntimeException("Sucursal no encontrada"));
+
+        // When / Then
+        assertThrows(RuntimeException.class, () -> businessController.updateSubscription(99L, "MENSUAL", "ACTIVE"));
+    }
+
+    // =====================
+    // helpers
+    // =====================
+
+    private BusinessCreateRequest buildValidRequest() {
+        BusinessCreateRequest request = new BusinessCreateRequest();
+        request.setBusinessName("Sucursal Test");
+        request.setSlug("sucursal-test");
+        request.setAddress("Calle Falsa 123");
+        request.setPhone("123456789");
+        request.setEmail("test@sucursal.com");
+        request.setTaxId("20-12345678-9");
+        request.setBusinessType("RETAIL");
+        request.setSubscriptionPlan("MENSUAL");
+        request.setMonthlyFee(BigDecimal.valueOf(5000));
+        request.setTermsAccepted(true);
+        return request;
     }
 }
